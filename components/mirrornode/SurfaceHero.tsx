@@ -30,15 +30,15 @@ export function SurfaceHero() {
             </p>
             <p className="mt-5 max-w-2xl text-base leading-7 text-white/50">
               Osiris Audit v1 is one pass over the AI stack you are already running — agents, automations,
-              prompts, handoffs. Human-reviewed and Operator-signed. $149. Target delivery: three business
-              days after payment and complete intake.
+              prompts, handoffs. Human-reviewed and Operator-signed. New purchases are paused while
+              delivery is verified.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link
                 href="/audit"
                 className="rounded-lg bg-cyan-200 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070a]"
               >
-                Osiris Audit — $149
+                About Osiris Audit
               </Link>
               <a
                 href="#surface"

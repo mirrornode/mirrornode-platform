@@ -1,8 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { stripeEnv } from '@/lib/env/stripe';
+import {
+  OSIRIS_PURCHASE_HOLD,
+  OSIRIS_PURCHASE_HOLD_CODE,
+  OSIRIS_PURCHASE_HOLD_MESSAGE,
+} from '@/lib/osiris-audit/purchase-hold';
 
 export async function POST(req: NextRequest) {
+  // Commercial hold: refuse before any Stripe client, price lookup or session
+  // creation. The response carries no session URL.
+  if (OSIRIS_PURCHASE_HOLD) {
+    return NextResponse.json(
+      { held: true, code: OSIRIS_PURCHASE_HOLD_CODE, message: OSIRIS_PURCHASE_HOLD_MESSAGE },
+      { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '86400' } }
+    );
+  }
+
   try {
     const stripe = new Stripe(stripeEnv.STRIPE_SECRET_KEY, {
       apiVersion: '2026-05-27.dahlia',
