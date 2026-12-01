@@ -100,6 +100,11 @@ without changing rows, assigned UUIDs, or session uniqueness objects. Direct
 fixture invocation defaults `session_unique_shape` to `none`; the runner passes
 each case explicitly. Success fixtures retain their rollback-owned transaction.
 
+The runner also holds an uncommitted drop of an existing session UNIQUE while
+reconciliation reads the catalog and waits for its table lock. After the drop
+commits, reconciliation must re-read the key metadata under the lock and restore
+session uniqueness while preserving the legacy row.
+
 ## Expected-failure case
 
 `004_incompatible_state_rejection.sql` is intentionally a **persistent

@@ -109,6 +109,113 @@ done
 run_success_test "${test_dir}/003_target_to_target_noop.sql"
 run_success_test "${test_dir}/005_data_preservation_and_rerun.sql"
 
+# Hold an uncommitted removal of the immediate session UNIQUE while the
+# migration reads its catalog metadata and waits for ACCESS EXCLUSIVE.
+psql "${DATABASE_URL}" -X -v ON_ERROR_STOP=1 <<'SQL'
+begin;
+drop table if exists public.guest_audit_purchases;
+create table public.guest_audit_purchases (
+  stripe_session_id text primary key,
+  customer_email text
+);
+alter table public.guest_audit_purchases
+  add constraint guest_audit_purchases_stripe_session_id_key
+  unique (stripe_session_id);
+insert into public.guest_audit_purchases
+values ('cs_concurrent_unique_drop', 'race@example.test');
+commit;
+SQL
+
+coproc UNIQUE_HOLDER { psql "${DATABASE_URL}" -X -qAt -v ON_ERROR_STOP=1; }
+unique_holder_pid="${UNIQUE_HOLDER_PID}"
+printf '%s\n' \
+  'begin;' \
+  'alter table public.guest_audit_purchases drop constraint guest_audit_purchases_stripe_session_id_key;' \
+  "select 'UNIQUE_DROP_LOCKED';" >&"${UNIQUE_HOLDER[1]}"
+if ! IFS= read -r -t 10 holder_ready <&"${UNIQUE_HOLDER[0]}" ||
+    [[ "${holder_ready}" != "UNIQUE_DROP_LOCKED" ]]; then
+  printf '%s\n' 'FAIL: could not establish concurrent uniqueness-drop fixture.' >&2
+  printf '%s\n' 'rollback;' '\q' >&"${UNIQUE_HOLDER[1]}"
+  exit 1
+fi
+
+race_app_name="schema-reconciliation-race-$$"
+race_log="$(mktemp)"
+PGAPPNAME="${race_app_name}" psql "${DATABASE_URL}" \
+  -X -v ON_ERROR_STOP=1 -f "${migration}" >"${race_log}" 2>&1 &
+race_migration_pid=$!
+race_waiting=false
+for _ in $(seq 1 100); do
+  if ! kill -0 "${race_migration_pid}" 2>/dev/null; then
+    break
+  fi
+  if [[ "$(psql "${DATABASE_URL}" -X -A -t -v ON_ERROR_STOP=1 \
+      -c "select exists (select 1 from pg_catalog.pg_stat_activity where application_name = '${race_app_name}' and wait_event_type = 'Lock');")" == "t" ]]; then
+    race_waiting=true
+    break
+  fi
+  sleep 0.1
+done
+if [[ "${race_waiting}" != true ]]; then
+  printf '%s\n' 'FAIL: migration did not wait for the concurrent DDL lock.' >&2
+  cat "${race_log}" >&2
+  printf '%s\n' 'rollback;' '\q' >&"${UNIQUE_HOLDER[1]}"
+  if wait "${unique_holder_pid}"; then :; fi
+  if wait "${race_migration_pid}"; then :; fi
+  rm -f "${race_log}"
+  exit 1
+fi
+
+printf '%s\n' 'commit;' '\q' >&"${UNIQUE_HOLDER[1]}"
+wait "${unique_holder_pid}"
+if ! wait "${race_migration_pid}"; then
+  cat "${race_log}" >&2
+  rm -f "${race_log}"
+  exit 1
+fi
+rm -f "${race_log}"
+
+psql "${DATABASE_URL}" -X -v ON_ERROR_STOP=1 <<'SQL'
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_catalog.pg_constraint c
+    join lateral unnest(c.conkey) with ordinality
+      as key_columns(attnum, ordinality) on true
+    join pg_catalog.pg_attribute a
+      on a.attrelid = c.conrelid and a.attnum = key_columns.attnum
+    where c.conrelid = 'public.guest_audit_purchases'::regclass
+      and c.contype = 'p'
+    group by c.oid
+    having array_agg(a.attname::text order by key_columns.ordinality)
+      = array['id']::text[]
+  ) or not exists (
+    select 1
+    from pg_catalog.pg_constraint c
+    join lateral unnest(c.conkey) with ordinality
+      as key_columns(attnum, ordinality) on true
+    join pg_catalog.pg_attribute a
+      on a.attrelid = c.conrelid and a.attnum = key_columns.attnum
+    where c.conrelid = 'public.guest_audit_purchases'::regclass
+      and c.contype = 'u'
+      and not c.condeferrable
+    group by c.oid
+    having array_agg(a.attname::text order by key_columns.ordinality)
+      = array['stripe_session_id']::text[]
+  ) or not exists (
+    select 1 from public.guest_audit_purchases
+    where stripe_session_id = 'cs_concurrent_unique_drop'
+      and customer_email = 'race@example.test'
+  ) then
+    raise exception 'concurrent DDL reconciliation failed to preserve session uniqueness and data';
+  end if;
+end
+$$;
+drop table public.guest_audit_purchases;
+SQL
+echo "PASS: session uniqueness was revalidated after waiting for concurrent DDL."
+
 # Corrupt the successful post-migration shape before its assertions. These
 # probes must fail at the intended assertion, not at a later INSERT or SQL error.
 for probe in target_pk target_default legacy_pk; do

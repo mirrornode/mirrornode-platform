@@ -269,6 +269,85 @@ begin
     -- Freeze the supported legacy table while validating and replacing keys.
     lock table public.guest_audit_purchases in access exclusive mode;
 
+    -- Constraint metadata read before the lock can become stale while waiting
+    -- for concurrent DDL. Re-read the keys now that the table is frozen.
+    select c.conname,
+           array_agg(a.attname::text order by key_columns.ordinality)
+    into v_pk_name, v_pk_columns
+    from pg_catalog.pg_constraint c
+    join lateral unnest(c.conkey) with ordinality
+      as key_columns(attnum, ordinality)
+      on true
+    join pg_catalog.pg_attribute a
+      on a.attrelid = c.conrelid
+     and a.attnum = key_columns.attnum
+    where c.conrelid = v_table
+      and c.contype = 'p'
+    group by c.conname;
+
+    v_pk_is_session =
+      coalesce(v_pk_columns, array[]::text[])
+        = array['stripe_session_id']::text[];
+
+    if not v_pk_is_session then
+      raise exception using
+        errcode = 'P0001',
+        message =
+          'guest_audit_purchases UUID identity reconciliation aborted: table is neither the exact target shape nor the supported legacy shape';
+    end if;
+
+    if exists (
+      select 1
+      from pg_catalog.pg_constraint c
+      join lateral unnest(c.conkey) with ordinality
+        as key_columns(attnum, ordinality) on true
+      join pg_catalog.pg_attribute a
+        on a.attrelid = c.conrelid
+       and a.attnum = key_columns.attnum
+      where c.conrelid = v_table
+        and c.contype = 'u'
+        and c.condeferrable
+      group by c.oid
+      having array_agg(a.attname::text order by key_columns.ordinality)
+        = array['stripe_session_id']::text[]
+    ) then
+      raise exception using
+        errcode = 'P0001',
+        message =
+          'guest_audit_purchases UUID identity reconciliation aborted: deferrable stripe_session_id uniqueness requires a separately reviewed migration';
+    end if;
+
+    select exists (
+      select 1
+      from pg_catalog.pg_constraint c
+      join lateral unnest(c.conkey) with ordinality
+        as key_columns(attnum, ordinality)
+        on true
+      join pg_catalog.pg_attribute a
+        on a.attrelid = c.conrelid
+       and a.attnum = key_columns.attnum
+      where c.conrelid = v_table
+        and c.contype = 'u'
+        and not c.condeferrable
+      group by c.oid
+      having array_agg(a.attname::text order by key_columns.ordinality)
+        = array['stripe_session_id']::text[]
+    )
+    into v_session_unique;
+
+    select count(*)
+    into v_inbound_fk_count
+    from pg_catalog.pg_constraint c
+    where c.contype = 'f'
+      and c.confrelid = v_table;
+
+    if v_inbound_fk_count <> 0 then
+      raise exception using
+        errcode = 'P0001',
+        message =
+          'guest_audit_purchases UUID identity reconciliation aborted: inbound foreign keys require a separately reviewed migration';
+    end if;
+
     if not v_id_exists then
       alter table public.guest_audit_purchases
         add column id uuid;
