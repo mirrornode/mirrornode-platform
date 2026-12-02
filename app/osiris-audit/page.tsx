@@ -1,6 +1,6 @@
 import Link from "next/link";
 import OsirisAuditCheckoutButton from "./OsirisAuditCheckoutButton";
-import { OSIRIS_PILOT, osirisPilotCta } from "@/lib/osiris-audit/pilot";
+import { OSIRIS_PILOT } from "@/lib/osiris-audit/pilot";
 import OsirisAuditSequence from "../../components/osiris/OsirisAuditSequence";
 
 export const metadata = {
@@ -96,42 +96,17 @@ export default function OsirisAuditPage() {
         </ul>
       </section>
 
-      <section className="mb-12">
-        {(() => {
-          const cta = osirisPilotCta();
-          if (cta.kind === "checkout") {
-            return (
-              <>
-                <OsirisAuditCheckoutButton />
-                <p className="mt-3 text-sm text-zinc-500">
-                  $149 USD. Secure checkout via Stripe. One-time payment. Pilot: {OSIRIS_PILOT.openings} openings;
-                  checkout reserves one. When they are taken, checkout closes and a waitlist opens.
-                  This is intentionally underpriced pilot pricing while fulfillment time and outcomes are measured.
-                </p>
-              </>
-            );
-          }
-          if (cta.kind === "waitlist") {
-            return (
-              <>
-                <a
-                  href={cta.href}
-                  className="inline-block rounded-lg bg-cyan-200 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-100"
-                >
-                  Join the pilot waitlist
-                </a>
-                <p className="mt-3 text-sm text-zinc-500">
-                  All {OSIRIS_PILOT.openings} pilot openings are taken. Join the waitlist and you will be contacted when one opens.
-                </p>
-              </>
-            );
-          }
-          return (
-            <p className="text-sm text-zinc-400">
-              All pilot openings are taken. Please check back soon.
-            </p>
-          );
-        })()}
+      <section className="mb-12 rounded-xl border border-cyan-300/15 bg-cyan-300/[0.04] p-6">
+        <h2 className="text-xl font-semibold">Five pilot places</h2>
+        <p className="mt-3 max-w-3xl text-zinc-300">
+          There are {OSIRIS_PILOT.openings} places total. Each checkout holds one place for 32 minutes while payment is completed. Held and paid places count toward the limit. When all five are held or paid, new checkout requests close. A waitlist email link appears only after the support contact is verified and configured; MIRRORNODE does not store waitlist addresses on this site.
+        </p>
+        <div className="mt-6">
+          <OsirisAuditCheckoutButton />
+        </div>
+        <p className="mt-4 text-sm text-zinc-500">
+          $149 USD, one-time payment through Stripe. Target delivery is within five business days after complete intake. This is pilot pricing while fulfillment time and outcomes are measured.
+        </p>
       </section>
 
       <section className="mb-12">
