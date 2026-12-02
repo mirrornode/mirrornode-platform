@@ -30,7 +30,7 @@ export function SurfaceHero() {
             </p>
             <p className="mt-5 max-w-2xl text-base leading-7 text-white/50">
               Osiris Audit v1 is one pass over the AI stack you are already running — agents, automations,
-              prompts, handoffs. Human-reviewed and Operator-signed. $149. Target delivery: three business
+              prompts, handoffs. Human-reviewed and Operator-signed. $149 pilot, limited openings. Target delivery: five business
               days after payment and complete intake.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">

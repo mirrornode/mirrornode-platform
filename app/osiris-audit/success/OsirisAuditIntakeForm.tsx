@@ -120,7 +120,7 @@ export default function OsirisAuditIntakeForm({
             </div>
             <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
               <dt className="font-mono text-[0.68rem] uppercase tracking-[0.16em] text-white/40">Target delivery</dt>
-              <dd className="mt-2 text-sm font-medium text-white">Within 3 business days</dd>
+              <dd className="mt-2 text-sm font-medium text-white">Within 5 business days</dd>
             </div>
           </dl>
 

@@ -117,7 +117,7 @@ export default function OsirisAuditPage() {
       <section className="mb-12">
         <h2 className="text-xl font-semibold">Turnaround and refund boundary</h2>
         <p className="mt-4 text-zinc-300">
-          Target delivery is 3 business days after payment and complete intake.
+          Target delivery is 5 business days after payment and complete intake.
           Before substantive review begins, cancellation or inability to establish
           authorized access receives a full refund. After substantive review begins,
           refunds are limited to non-delivery, clear fulfillment failure, or an
