@@ -1,5 +1,6 @@
 import Link from "next/link";
 import OsirisAuditCheckoutButton from "./OsirisAuditCheckoutButton";
+import { OSIRIS_PILOT, osirisPilotCta } from "@/lib/osiris-audit/pilot";
 import OsirisAuditSequence from "../../components/osiris/OsirisAuditSequence";
 
 export const metadata = {
@@ -96,11 +97,41 @@ export default function OsirisAuditPage() {
       </section>
 
       <section className="mb-12">
-        <OsirisAuditCheckoutButton />
-        <p className="mt-3 text-sm text-zinc-500">
-          $149 USD. Secure checkout via Stripe. One-time payment. This is intentionally
-          underpriced pilot pricing while fulfillment time and outcomes are measured.
-        </p>
+        {(() => {
+          const cta = osirisPilotCta();
+          if (cta.kind === "checkout") {
+            return (
+              <>
+                <OsirisAuditCheckoutButton />
+                <p className="mt-3 text-sm text-zinc-500">
+                  $149 USD. Secure checkout via Stripe. One-time payment. Pilot: {OSIRIS_PILOT.openings} openings;
+                  checkout reserves one. When they are taken, checkout closes and a waitlist opens.
+                  This is intentionally underpriced pilot pricing while fulfillment time and outcomes are measured.
+                </p>
+              </>
+            );
+          }
+          if (cta.kind === "waitlist") {
+            return (
+              <>
+                <a
+                  href={cta.href}
+                  className="inline-block rounded-lg bg-cyan-200 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-100"
+                >
+                  Join the pilot waitlist
+                </a>
+                <p className="mt-3 text-sm text-zinc-500">
+                  All {OSIRIS_PILOT.openings} pilot openings are taken. Join the waitlist and you will be contacted when one opens.
+                </p>
+              </>
+            );
+          }
+          return (
+            <p className="text-sm text-zinc-400">
+              All pilot openings are taken. Please check back soon.
+            </p>
+          );
+        })()}
       </section>
 
       <section className="mb-12">
