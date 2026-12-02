@@ -58,6 +58,8 @@ jobs:
   database-test:
     name: ci/database-test
     runs-on: ubuntu-latest
+    container:
+      image: node:20-bookworm
     timeout-minutes: 15
     services:
       postgres:
@@ -65,8 +67,6 @@ jobs:
         env:
           POSTGRES_DB: mirrornode_test
           POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres -d mirrornode_test"
           --health-interval 10s
@@ -79,13 +79,12 @@ jobs:
 
       - name: Install PostgreSQL client
         run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y postgresql-client
+          apt-get update
+          apt-get install --no-install-recommends -y postgresql-client
 
       - name: Test Osiris capacity concurrency and expiry idempotency
         env:
-          PGHOST: 127.0.0.1
-          PGPORT: 5432
+          PGHOST: postgres
           PGUSER: postgres
           PGPASSWORD: postgres
           PGDATABASE: mirrornode_test

@@ -17,7 +17,7 @@ This flow does not collect or store visitor email addresses. The waitlist action
 ## Required gates before merge or launch
 
 - Obtain an exact-head code review and passing CI on the final PR head.
-- Review the SQL and run a PostgreSQL concurrency test against a disposable database. The dedicated ci/database-test job applies the migration to a disposable PostgreSQL 16 service, races ten reservation calls, and checks that exactly five holds are created. It also replays expiry release to verify idempotency. This is a PostgreSQL test, not a hosted Supabase environment test.
+- Review the SQL and run a PostgreSQL concurrency test against a disposable database. The dedicated ci/database-test job applies the migration to a disposable PostgreSQL 16 service, races ten reservation calls, and checks that exactly five holds are created. It also replays expiry release to verify idempotency. The service is reachable only inside the CI job container; no host port is published. This is a PostgreSQL test, not a hosted Supabase environment test.
 - Review and explicitly approve the migration before applying it. This draft does not execute migrations.
 - Before production activation, configure the Stripe endpoint to deliver checkout.session.expired as well as the existing completion event. No Stripe endpoint settings were changed.
 - Reconcile and expire any legacy Osiris Checkout Sessions created before the capped flow is deployed. Those sessions have no reservation metadata and are outside this ledger.

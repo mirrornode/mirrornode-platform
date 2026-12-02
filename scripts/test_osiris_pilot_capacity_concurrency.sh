@@ -7,8 +7,8 @@ if [[ "$database" != "mirrornode_test" ]]; then
   echo "Refusing to run unless PGDATABASE=mirrornode_test" >&2
   exit 2
 fi
-if [[ "$host" != "localhost" && "$host" != "127.0.0.1" ]]; then
-  echo "Refusing to run unless PostgreSQL is local to the test runner" >&2
+if [[ "$host" != "localhost" && "$host" != "127.0.0.1" && "$host" != "postgres" ]]; then
+  echo "Refusing to run unless PostgreSQL is local or the isolated CI service" >&2
   exit 2
 fi
 
