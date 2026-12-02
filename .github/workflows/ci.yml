@@ -55,11 +55,47 @@ jobs:
       - name: Run tests
         run: npm run test
 
+  database-test:
+    name: ci/database-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: mirrornode_test
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mirrornode_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y postgresql-client
+
+      - name: Test Osiris capacity concurrency and expiry idempotency
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: mirrornode_test
+        run: bash scripts/test_osiris_pilot_capacity_concurrency.sh
+
   build:
     name: ci/build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: test
+    needs: [test, database-test]
 
     steps:
       - name: Checkout

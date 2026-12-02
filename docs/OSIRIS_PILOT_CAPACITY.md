@@ -17,7 +17,7 @@ This flow does not collect or store visitor email addresses. The waitlist action
 ## Required gates before merge or launch
 
 - Obtain an exact-head code review and passing CI on the final PR head.
-- Review the SQL and run a PostgreSQL concurrency test against a disposable database. Platform CI currently has no PostgreSQL service; mocked route tests do not demonstrate row-lock behavior.
+- Review the SQL and run a PostgreSQL concurrency test against a disposable database. The dedicated ci/database-test job applies the migration to a disposable PostgreSQL 16 service, races ten reservation calls, and checks that exactly five holds are created. It also replays expiry release to verify idempotency. This is a PostgreSQL test, not a hosted Supabase environment test.
 - Review and explicitly approve the migration before applying it. This draft does not execute migrations.
 - Before production activation, configure the Stripe endpoint to deliver checkout.session.expired as well as the existing completion event. No Stripe endpoint settings were changed.
 - Reconcile and expire any legacy Osiris Checkout Sessions created before the capped flow is deployed. Those sessions have no reservation metadata and are outside this ledger.
@@ -28,7 +28,7 @@ This flow does not collect or store visitor email addresses. The waitlist action
 
 ## Evidence limits
 
-The added application tests cover reservation-before-checkout, full-cap behavior, unavailable-ledger fail-closed behavior, checkout cleanup, paid settlement, and signed expiry handling. They do not test concurrent database transactions. The migration and application code have not been applied or executed against PostgreSQL. GitHub CI for the new exact head is pending.
+The added application tests cover reservation-before-checkout, full-cap behavior, unavailable-ledger fail-closed behavior, checkout cleanup, paid settlement, and signed expiry handling. The new ci/database-test job exercises the migration on disposable PostgreSQL 16 with ten parallel reservations and duplicate expiry delivery; its result is pending. No production database was used.
 
 ## Authority boundary
 
