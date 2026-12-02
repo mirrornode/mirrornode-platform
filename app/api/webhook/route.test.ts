@@ -62,7 +62,7 @@ describe("Osiris pilot reservation webhook", () => {
   });
 
   it("marks a paid reservation before recording the purchase", async () => {
-    const res = await POST(request());
+    const res = await POST(request() as never);
     expect(res.status).toBe(200);
     expect(mocks.rpc).toHaveBeenCalledWith("complete_osiris_pilot_slot_v1", {
       p_reservation_id: "00000000-0000-4000-8000-000000000005",
@@ -85,7 +85,7 @@ describe("Osiris pilot reservation webhook", () => {
         },
       },
     });
-    const res = await POST(request());
+    const res = await POST(request() as never);
     expect(res.status).toBe(200);
     expect(mocks.rpc).toHaveBeenCalledWith("release_osiris_pilot_slot_v1", {
       p_reservation_id: "00000000-0000-4000-8000-000000000005",
@@ -102,14 +102,14 @@ describe("Osiris pilot reservation webhook", () => {
         customer: "cus_test", customer_details: { email: "buyer@example.com" },
         metadata: { flow: "osiris-audit-v1", osiris_pilot_reservation_id: "00000000-0000-4000-8000-000000000005" } } },
     });
-    const res = await POST(request());
+    const res = await POST(request() as never);
     expect(res.status).toBe(200);
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
   it("returns 500 on settlement failure so Stripe can retry", async () => {
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: "database unavailable" } });
-    const res = await POST(request());
+    const res = await POST(request() as never);
     expect(res.status).toBe(500);
     expect(mocks.upsert).not.toHaveBeenCalled();
   });

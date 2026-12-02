@@ -185,7 +185,7 @@ begin
   if found
      and (p_stripe_session_id is null or v_session_id = p_stripe_session_id)
      and v_status in ('released', 'paid') then
-    return query select v_status::text;
+    return query select pg_catalog.upper(v_status)::text;
     return;
   end if;
   raise exception using errcode = 'P0002', message = 'Osiris pilot reservation not releasable';
