@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { stripeEnv } from "@/lib/env/stripe";
+import type { PilotLedgerRpcClient } from "@/lib/osiris-audit/pilotLedger";
 
 export const runtime = "nodejs";
 
@@ -21,7 +22,7 @@ function waitlistHref(): string | null {
 }
 
 async function releaseReservation(
-  supabase: ReturnType<typeof createClient>,
+  supabase: PilotLedgerRpcClient,
   reservationId: string,
   sessionId: string | null
 ) {
@@ -33,7 +34,7 @@ async function releaseReservation(
 }
 
 export async function POST(req: NextRequest) {
-  let supabase: ReturnType<typeof createClient> | null = null;
+  let supabase: PilotLedgerRpcClient | null = null;
   let reservationId: string | null = null;
   let reservationAttempted = false;
 
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
       stripeEnv.SUPABASE_URL,
       stripeEnv.SUPABASE_SERVICE_ROLE_KEY,
       { auth: { autoRefreshToken: false, persistSession: false } }
-    );
+    ) as unknown as PilotLedgerRpcClient;
     reservationId = randomUUID();
     const expiresAt = Math.floor(Date.now() / 1000) + CHECKOUT_HOLD_SECONDS;
     reservationAttempted = true;

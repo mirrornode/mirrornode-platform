@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { stripeEnv } from '@/lib/env/stripe';
+import type { PilotLedgerRpcClient } from '@/lib/osiris-audit/pilotLedger';
 
 export async function POST(req: NextRequest) {
   const stripe = new Stripe(stripeEnv.STRIPE_SECRET_KEY, {
@@ -12,6 +13,7 @@ export async function POST(req: NextRequest) {
     stripeEnv.SUPABASE_URL,
     stripeEnv.SUPABASE_SERVICE_ROLE_KEY
   );
+  const ledger = supabase as unknown as PilotLedgerRpcClient;
 
   const rawBody = await req.text();
   const sig = req.headers.get('stripe-signature');
@@ -40,7 +42,7 @@ export async function POST(req: NextRequest) {
     const reservationId = session.metadata?.osiris_pilot_reservation_id;
 
     if (flow === 'osiris-audit-v1' && reservationId && session.payment_status === 'paid') {
-      const { data, error } = await supabase.rpc('complete_osiris_pilot_slot_v1', {
+      const { data, error } = await ledger.rpc('complete_osiris_pilot_slot_v1', {
         p_reservation_id: reservationId,
         p_stripe_session_id: session.id,
       });
@@ -98,7 +100,7 @@ export async function POST(req: NextRequest) {
     const reservationId = session.metadata?.osiris_pilot_reservation_id;
 
     if (session.metadata?.flow === 'osiris-audit-v1' && reservationId) {
-      const { data, error } = await supabase.rpc('release_osiris_pilot_slot_v1', {
+      const { data, error } = await ledger.rpc('release_osiris_pilot_slot_v1', {
         p_reservation_id: reservationId,
         p_stripe_session_id: session.id,
       });
