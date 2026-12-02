@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { stripeEnv } from '@/lib/env/stripe';
+import type { PilotLedgerRpcClient } from '@/lib/osiris-audit/pilotLedger';
 
 export async function POST(req: NextRequest) {
   const stripe = new Stripe(stripeEnv.STRIPE_SECRET_KEY, {
@@ -12,6 +13,7 @@ export async function POST(req: NextRequest) {
     stripeEnv.SUPABASE_URL,
     stripeEnv.SUPABASE_SERVICE_ROLE_KEY
   );
+  const ledger = supabase as unknown as PilotLedgerRpcClient;
 
   const rawBody = await req.text();
   const sig = req.headers.get('stripe-signature');
@@ -37,6 +39,23 @@ export async function POST(req: NextRequest) {
     const session = event.data.object as Stripe.Checkout.Session;
     const userId = session.metadata?.user_id;
     const flow = session.metadata?.flow;
+    const reservationId = session.metadata?.osiris_pilot_reservation_id;
+
+    if (flow === 'osiris-audit-v1' && reservationId && session.payment_status === 'paid') {
+      const { data, error } = await ledger.rpc('complete_osiris_pilot_slot_v1', {
+        p_reservation_id: reservationId,
+        p_stripe_session_id: session.id,
+      });
+      const completion = Array.isArray(data) ? data[0] : data;
+
+      if (error || completion?.outcome !== 'PAID') {
+        console.error('[webhook] Osiris pilot reservation settlement failed:', error?.message ?? 'unexpected ledger response');
+        return NextResponse.json({ error: 'Pilot reservation settlement failed' }, { status: 500 });
+      }
+    } else if (flow === 'osiris-audit-v1' && reservationId) {
+      // Keep the place held until a confirmed payment or signed expiry event.
+      console.warn('[webhook] Osiris session completed without settled payment; reservation remains held.');
+    }
 
     if (userId) {
       const { error } = await supabase
@@ -72,6 +91,24 @@ export async function POST(req: NextRequest) {
       if (error) {
         console.error('[webhook] Guest audit purchase upsert error:', error.message);
         return NextResponse.json({ error: 'DB write failed' }, { status: 500 });
+      }
+    }
+  }
+
+  if (event.type === 'checkout.session.expired') {
+    const session = event.data.object as Stripe.Checkout.Session;
+    const reservationId = session.metadata?.osiris_pilot_reservation_id;
+
+    if (session.metadata?.flow === 'osiris-audit-v1' && reservationId) {
+      const { data, error } = await ledger.rpc('release_osiris_pilot_slot_v1', {
+        p_reservation_id: reservationId,
+        p_stripe_session_id: session.id,
+      });
+      const release = Array.isArray(data) ? data[0] : data;
+
+      if (error || !['RELEASED', 'PAID'].includes(release?.outcome ?? '')) {
+        console.error('[webhook] Osiris pilot reservation release failed:', error?.message ?? 'unexpected ledger response');
+        return NextResponse.json({ error: 'Pilot reservation release failed' }, { status: 500 });
       }
     }
   }

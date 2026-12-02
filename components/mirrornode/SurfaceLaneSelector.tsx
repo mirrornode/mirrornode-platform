@@ -11,6 +11,7 @@ import {
 import { lanes } from "@/content/mirrornode/lanes";
 import { SurfaceBoundaryNotice } from "./SurfaceBoundaryNotice";
 import { SurfaceStateBadge } from "./SurfaceStateBadge";
+import { osirisPilotLabel } from "@/lib/osiris-audit/pilot";
 
 const interactionLabels: Record<LaneInteractionState, string> = {
   unselected: "Unselected",
@@ -41,7 +42,7 @@ export function SurfaceLaneSelector() {
       <div className="mb-10 rounded-lg border border-cyan-300/25 bg-slate-950/70 p-6 shadow-[inset_0_0_0_1px_rgba(103,232,249,0.05)] md:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
-            <p className="font-mono text-xs uppercase tracking-[0.24em] text-cyan-200">Available now</p>
+            <p className="font-mono text-xs uppercase tracking-[0.24em] text-cyan-200">{osirisPilotLabel()}</p>
             <h2 className="mt-2 text-3xl font-semibold text-white md:text-4xl">Osiris Audit v1</h2>
             <p className="mt-3 text-base leading-7 text-white/65">
               Before you add another agent, automation, or layer of control, take one disciplined
@@ -69,7 +70,7 @@ export function SurfaceLaneSelector() {
           <div>
             <dt className="font-mono text-[0.68rem] uppercase tracking-[0.16em] text-white/40">Delivery</dt>
             <dd className="mt-2 text-sm leading-6 text-white/70">
-              One human-reviewed document. Target delivery: three business days after payment and complete intake.
+              One human-reviewed document. Target delivery: five business days after payment and complete intake.
             </dd>
           </div>
         </dl>

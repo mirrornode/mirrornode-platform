@@ -1,5 +1,6 @@
 import Link from "next/link";
 import OsirisAuditCheckoutButton from "./OsirisAuditCheckoutButton";
+import { OSIRIS_PILOT } from "@/lib/osiris-audit/pilot";
 import OsirisAuditSequence from "../../components/osiris/OsirisAuditSequence";
 
 export const metadata = {
@@ -95,11 +96,16 @@ export default function OsirisAuditPage() {
         </ul>
       </section>
 
-      <section className="mb-12">
-        <OsirisAuditCheckoutButton />
-        <p className="mt-3 text-sm text-zinc-500">
-          $149 USD. Secure checkout via Stripe. One-time payment. This is intentionally
-          underpriced pilot pricing while fulfillment time and outcomes are measured.
+      <section className="mb-12 rounded-xl border border-cyan-300/15 bg-cyan-300/[0.04] p-6">
+        <h2 className="text-xl font-semibold">Five pilot places</h2>
+        <p className="mt-3 max-w-3xl text-zinc-300">
+          There are {OSIRIS_PILOT.openings} places total. Each checkout holds one place for 32 minutes while payment is completed. Held and paid places count toward the limit. When all five are held or paid, new checkout requests close. A waitlist email link appears only after the support contact is verified and configured; MIRRORNODE does not store waitlist addresses on this site.
+        </p>
+        <div className="mt-6">
+          <OsirisAuditCheckoutButton />
+        </div>
+        <p className="mt-4 text-sm text-zinc-500">
+          $149 USD, one-time payment through Stripe. Target delivery is within five business days after complete intake. This is pilot pricing while fulfillment time and outcomes are measured.
         </p>
       </section>
 
@@ -117,7 +123,7 @@ export default function OsirisAuditPage() {
       <section className="mb-12">
         <h2 className="text-xl font-semibold">Turnaround and refund boundary</h2>
         <p className="mt-4 text-zinc-300">
-          Target delivery is 3 business days after payment and complete intake.
+          Target delivery is 5 business days after payment and complete intake.
           Before substantive review begins, cancellation or inability to establish
           authorized access receives a full refund. After substantive review begins,
           refunds are limited to non-delivery, clear fulfillment failure, or an
