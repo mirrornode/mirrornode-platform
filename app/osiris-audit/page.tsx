@@ -98,13 +98,13 @@ export default function OsirisAuditPage() {
       <section className="mb-12">
         <OsirisAuditCheckoutButton />
         <p className="mt-3 text-sm text-zinc-500">
-          $149 USD. Secure checkout via Stripe. One-time payment. This is intentionally
-          underpriced pilot pricing while fulfillment time and outcomes are measured.
+          Pilot pricing was $149 USD, one-time. Purchases will reopen only after delivery
+          has been verified end to end.
         </p>
       </section>
 
       <section className="mb-12">
-        <h2 className="text-xl font-semibold">What happens after payment</h2>
+        <h2 className="text-xl font-semibold">If you have already paid</h2>
         <ol className="mt-4 list-decimal space-y-3 pl-6 text-zinc-300">
           <li>You receive a Stripe receipt at the email used for payment.</li>
           <li>You complete a short intake covering your system, goals, concerns, scope, and up to 5 authorized artifacts or links.</li>

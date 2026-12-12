@@ -1,27 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  constructed: vi.fn(),
   createSession: vi.fn(),
+  envRead: vi.fn(),
 }));
 
 vi.mock('stripe', () => ({
   default: class Stripe {
-    checkout = {
-      sessions: {
-        create: mocks.createSession,
-      },
-    };
+    constructor(...args: unknown[]) {
+      mocks.constructed(...args);
+    }
+    checkout = { sessions: { create: mocks.createSession } };
   },
 }));
 
 vi.mock('@/lib/env/stripe', () => ({
   stripeEnv: {
-    STRIPE_SECRET_KEY: 'sk_test',
-    STRIPE_AUDIT_PRICE_ID: 'price_osiris_149',
+    get STRIPE_SECRET_KEY() { mocks.envRead('STRIPE_SECRET_KEY'); return 'sk_test'; },
+    get STRIPE_AUDIT_PRICE_ID() { mocks.envRead('STRIPE_AUDIT_PRICE_ID'); return 'price_osiris_149'; },
   },
 }));
 
 import { POST } from './route';
+import { OSIRIS_PURCHASE_HOLD } from '@/lib/osiris-audit/purchase-hold';
 
 function request(body: unknown = {}) {
   return new Request('https://mirrornode.xyz/api/checkout', {
@@ -31,67 +33,38 @@ function request(body: unknown = {}) {
   });
 }
 
-describe('POST /api/checkout', () => {
+describe('POST /api/checkout while purchases are held', () => {
   beforeEach(() => {
+    mocks.constructed.mockReset();
     mocks.createSession.mockReset();
-    mocks.createSession.mockResolvedValue({
-      id: 'cs_test_osiris',
-      url: 'https://checkout.stripe.com/c/pay/cs_test_osiris',
-    });
-    delete process.env.NEXT_PUBLIC_APP_URL;
+    mocks.envRead.mockReset();
+    mocks.createSession.mockResolvedValue({ id: 'cs_test_should_not_exist', url: 'https://checkout.stripe.com/c/pay/x' });
   });
 
-  it('creates a one-time Checkout Session for the canonical Osiris price', async () => {
-    const res = await POST(
-      request({ cancelPath: '/osiris-audit?canceled=1' }) as never
-    );
+  it('ships with the hold on', () => {
+    expect(OSIRIS_PURCHASE_HOLD).toBe(true);
+  });
+
+  it('returns a controlled held response with no session URL', async () => {
+    const res = await POST(request({ cancelPath: '/osiris-audit?canceled=1' }) as never);
     const body = await res.json();
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(503);
+    expect(res.headers.get('cache-control')).toBe('no-store');
     expect(body).toEqual({
-      url: 'https://checkout.stripe.com/c/pay/cs_test_osiris',
+      held: true,
+      code: 'OSIRIS_PURCHASE_HELD',
+      message: 'Osiris Audit v1 is not accepting new purchases right now. No payment has been taken.',
     });
-    expect(mocks.createSession).toHaveBeenCalledWith({
-      mode: 'payment',
-      payment_method_types: ['card'],
-      line_items: [{ price: 'price_osiris_149', quantity: 1 }],
-      metadata: { flow: 'osiris-audit-v1' },
-      success_url:
-        'https://mirrornode.xyz/osiris-audit/success?session_id={CHECKOUT_SESSION_ID}',
-      cancel_url: 'https://mirrornode.xyz/osiris-audit?canceled=1',
-    });
+    expect(body).not.toHaveProperty('url');
   });
 
-  it('falls back to the audit cancel route when cancelPath is not local', async () => {
-    await POST(request({ cancelPath: 'https://evil.example/cancel' }) as never);
-
-    expect(mocks.createSession).toHaveBeenCalledWith(
-      expect.objectContaining({
-        cancel_url: 'https://mirrornode.xyz/audit?canceled=1',
-      })
-    );
-  });
-
-  it('uses NEXT_PUBLIC_APP_URL when production origin is explicitly configured', async () => {
-    process.env.NEXT_PUBLIC_APP_URL = 'https://mirrornode.xyz';
-
-    await POST(request() as never);
-
-    expect(mocks.createSession).toHaveBeenCalledWith(
-      expect.objectContaining({
-        success_url:
-          'https://mirrornode.xyz/osiris-audit/success?session_id={CHECKOUT_SESSION_ID}',
-      })
-    );
-  });
-
-  it('returns 500 without fabricating a checkout URL when Stripe creation fails', async () => {
-    mocks.createSession.mockRejectedValueOnce(new Error('Stripe unavailable'));
-
-    const res = await POST(request() as never);
-    const body = await res.json();
-
-    expect(res.status).toBe(500);
-    expect(body).toEqual({ error: 'Stripe unavailable' });
+  it('makes zero Stripe calls: no client, no env read, no session creation', async () => {
+    for (const b of [{}, { cancelPath: '/audit' }, { cancelPath: 'https://evil.example/' }, 'not json']) {
+      await POST(request(b) as never);
+    }
+    expect(mocks.constructed).not.toHaveBeenCalled();
+    expect(mocks.envRead).not.toHaveBeenCalled();
+    expect(mocks.createSession).not.toHaveBeenCalled();
   });
 });
